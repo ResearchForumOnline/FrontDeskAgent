@@ -60,7 +60,7 @@ OPENZERO_WEBHOOK_URL=
 
 4. Open the dashboard. A listed model confirms that the model API responded. Ask a test question with fictional details to confirm a complete reply. If the model is offline, the built-in receptionist can still collect an enquiry.
 
-Choose `OPENZERO_MODEL=spectramind-q` to pin [SpectraMind Q ZChip Fit 3](https://github.com/ResearchForumOnline/OpenZero/blob/main/docs/FIT3.md) on a node already running it. Smaller models remain supported. Changing the setting does not install or start a 30 GB model.
+Choose `OPENZERO_MODEL=spectramind-q` to pin [SpectraMind Q ZChip Fit 3](https://github.com/ResearchForumOnline/OpenZero/blob/main/openzero/docs/FIT3.md) on a node already running it. Smaller models remain supported. Changing the setting does not install or start a 30 GB model.
 
 The receptionist reads the sibling `/v1/models` endpoint once per turn. It sends no visitor text during this check. A bridge without model discovery (HTTP 404 or 405) still receives the configured model name via POST. For such bridges the dashboard cannot verify readiness. Automatic routing uses its existing short local timeout. The dedicated route uses `LLM_TIMEOUT_SECONDS`.
 
