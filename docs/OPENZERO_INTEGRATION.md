@@ -41,9 +41,28 @@ OPENZERO_MODEL=local
 OPENZERO_API_KEY=
 ```
 
-This lets OpenZero decide whether to use a local model, remote provider, or its own routing logic. If OpenZero is not reachable, FrontDeskAgent continues down the local-first route order instead of failing the chat.
+On OpenZero 7.4, `local` follows the active model listed by the node. If that model is unavailable, automatic routing continues to the next configured provider. This can include a hosted provider when one has been configured.
 
 Use `LLM_BACKEND=openzero` only when you want to force every model request through OpenZero.
+
+## Using OpenZero 7.4
+
+1. In your own [OpenZero node](https://github.com/ResearchForumOnline/OpenZero), start the local model and enable the model API. Use its model API key for chat. Keep this key in private server settings.
+2. Set `OPENZERO_LLM_API_KEY` on the receptionist. Leave `OPENZERO_API_KEY` blank unless an event bridge needs it. Older configurations can continue to share the latter key between chat and events.
+3. For local chat with a built-in rules fallback, use the settings below. Leave the webhook blank unless you have separately configured an event receiver. Restart FrontDeskAgent after changing settings.
+
+```env
+LLM_BACKEND=openzero
+OPENZERO_LLM_URL=http://127.0.0.1:1024/v1/chat/completions
+OPENZERO_MODEL=local
+OPENZERO_WEBHOOK_URL=
+```
+
+4. Open the dashboard. A listed model confirms that the model API responded. Ask a test question with fictional details to confirm a complete reply. If the model is offline, the built-in receptionist can still collect an enquiry.
+
+Choose `OPENZERO_MODEL=spectramind-q` to pin [SpectraMind Q ZChip Fit 3](https://github.com/ResearchForumOnline/OpenZero/blob/main/docs/FIT3.md) on a node already running it. Smaller models remain supported. Changing the setting does not install or start a 30 GB model.
+
+The receptionist reads the sibling `/v1/models` endpoint once per turn. It sends no visitor text during this check. A bridge without model discovery (HTTP 404 or 405) still receives the configured model name via POST. For such bridges the dashboard cannot verify readiness. Automatic routing uses its existing short local timeout. The dedicated route uses `LLM_TIMEOUT_SECONDS`.
 
 ## Useful Combined Workflows
 

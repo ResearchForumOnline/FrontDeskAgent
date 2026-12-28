@@ -88,6 +88,7 @@ class AppConfig:
     booking_webhook_url: str = ""
     booking_api_key: str = ""
     website_import_max_chars: int = 12000
+    openzero_llm_api_key: str = ""
 
 
 def load_config() -> AppConfig:
@@ -117,6 +118,7 @@ def load_config() -> AppConfig:
         openai_compat_model=os.getenv("OPENAI_COMPAT_MODEL", ""),
         openzero_llm_url=os.getenv("OPENZERO_LLM_URL", "http://127.0.0.1:1024/v1/chat/completions"),
         openzero_model=os.getenv("OPENZERO_MODEL", "local"),
+        openzero_llm_api_key=os.getenv("OPENZERO_LLM_API_KEY", ""),
         openzero_api_key=os.getenv("OPENZERO_API_KEY", ""),
         llm_timeout_seconds=_int(os.getenv("LLM_TIMEOUT_SECONDS"), 45),
         openzero_webhook_url=os.getenv("OPENZERO_WEBHOOK_URL", ""),

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from typing import Protocol
+from typing import Iterator, Protocol
 from urllib.parse import urlparse
 
 import requests
@@ -84,6 +84,62 @@ class OpenAICompatibleClient:
         return data.get("choices", [{}])[0].get("message", {}).get("content", "").strip() or RuleBasedClient(self.config).reply(user_text, knowledge)
 
 
+class OpenZeroClient:
+    """Resolve 'local' against the node for each turn without retaining visitor data."""
+
+    def __init__(self, config: AppConfig, timeout_seconds: int | None = None):
+        self.config = config
+        self.url = config.openzero_llm_url
+        self.key = config.openzero_llm_api_key or config.openzero_api_key
+        self.timeout = timeout_seconds or config.llm_timeout_seconds
+
+    def _selection(self) -> tuple[str, bool]:
+        """Return a model ID and whether model availability was verified."""
+        pin = self.config.openzero_model.strip() or "local"
+        parsed = urlparse(self.url)
+        path = parsed.path.rstrip("/")
+        if not self.url:
+            raise ValueError("OpenZero URL is not configured")
+        if not path.endswith("/chat/completions"):
+            # Custom bridges may only implement POST.
+            return pin, False
+        endpoint = parsed._replace(path=path.removesuffix("/chat/completions") + "/models", fragment="")
+        headers = {"Authorization": f"Bearer {self.key}"} if self.key else {}
+        response = requests.get(endpoint.geturl(), headers=headers, timeout=2, allow_redirects=False)
+        if response.status_code in (404, 405):
+            return pin, False
+        if response.status_code != 200:
+            raise ValueError("OpenZero model list is unavailable")
+        payload = response.json()
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+            raise ValueError("Unexpected OpenZero model list")
+        ids = {
+            row["id"] for row in payload["data"]
+            if isinstance(row, dict) and isinstance(row.get("id"), str) and row["id"].strip()
+        }
+        if pin == "local":
+            # An offline active model must not silently become a different model.
+            pin = payload.get("active_model") or payload.get("recommended_model") or pin
+        if pin not in ids:
+            raise ValueError("The selected OpenZero model is not ready")
+        return pin, True
+
+    def reply(self, user_text: str, knowledge: list[dict]) -> str:
+        model, _ = self._selection()
+        client = OpenAICompatibleClient(self.config, self.url, model, self.key, self.timeout)
+        return client.reply(user_text, knowledge)
+
+    def status(self) -> dict:
+        try:
+            model, verified = self._selection()
+        except (ValueError, TypeError, requests.RequestException):
+            return {"backend": "openzero", "ok": False, "detail": "Check OpenZero API access and model availability"}
+        detail = ("SpectraMind Q ZChip Fit 3" if model == "spectramind-q" else "Local model listed")
+        if not verified:
+            detail = "Custom bridge configured, model status unknown"
+        return {"backend": "openzero", "ok": verified, "detail": detail}
+
+
 class AutoRouterClient:
     """Prefer self-hosted AI routes and keep paid APIs as an explicit fallback."""
 
@@ -100,50 +156,23 @@ class AutoRouterClient:
                 continue
         return RuleBasedClient(self.config).reply(user_text, knowledge)
 
-    def _clients(self) -> list[tuple[str, LLMClient]]:
-        clients: list[tuple[str, LLMClient]] = []
-        if self.config.openzero_llm_url and _endpoint_reachable(self.config.openzero_llm_url):
-            clients.append(
-                (
-                    "openzero",
-                    OpenAICompatibleClient(
-                        self.config,
-                        self.config.openzero_llm_url,
-                        self.config.openzero_model,
-                        self.config.openzero_api_key,
-                        self.local_timeout_seconds,
-                    ),
-                )
+    def _clients(self) -> Iterator[tuple[str, LLMClient]]:
+        # Resolve only the next candidate. Healthy nodes need no fallback probes.
+        cfg = self.config
+        if cfg.openzero_llm_url:
+            yield "openzero", OpenZeroClient(cfg, self.local_timeout_seconds)
+        if cfg.ollama_url and _ollama_reachable(cfg.ollama_url):
+            yield "ollama", OllamaClient(cfg, self.local_timeout_seconds)
+        if cfg.llamacpp_url and _endpoint_reachable(cfg.llamacpp_url):
+            yield "llamacpp", OpenAICompatibleClient(
+                cfg, cfg.llamacpp_url, cfg.openai_compat_model or cfg.ollama_model,
+                timeout_seconds=self.local_timeout_seconds,
             )
-        if self.config.ollama_url and _ollama_reachable(self.config.ollama_url):
-            clients.append(("ollama", OllamaClient(self.config, self.local_timeout_seconds)))
-        if self.config.llamacpp_url and _endpoint_reachable(self.config.llamacpp_url):
-            clients.append(
-                (
-                    "llamacpp",
-                    OpenAICompatibleClient(
-                        self.config,
-                        self.config.llamacpp_url,
-                        self.config.openai_compat_model or self.config.ollama_model,
-                        timeout_seconds=self.local_timeout_seconds,
-                    ),
-                )
+        if cfg.openai_compat_url and cfg.openai_compat_model:
+            yield "openai_compat", OpenAICompatibleClient(
+                cfg, cfg.openai_compat_url, cfg.openai_compat_model,
+                cfg.openai_compat_api_key, self.api_timeout_seconds,
             )
-        if self.config.openai_compat_url and self.config.openai_compat_model:
-            clients.append(
-                (
-                    "openai_compat",
-                    OpenAICompatibleClient(
-                        self.config,
-                        self.config.openai_compat_url,
-                        self.config.openai_compat_model,
-                        self.config.openai_compat_api_key,
-                        self.api_timeout_seconds,
-                    ),
-                )
-            )
-        clients.append(("rules", RuleBasedClient(self.config)))
-        return clients
 
 
 def build_client(config: AppConfig) -> LLMClient:
@@ -161,22 +190,22 @@ def build_client(config: AppConfig) -> LLMClient:
             config.openai_compat_api_key,
         )
     if config.llm_backend == "openzero":
-        return OpenAICompatibleClient(config, config.openzero_llm_url, config.openzero_model, config.openzero_api_key)
+        return OpenZeroClient(config)
     return RuleBasedClient(config)
 
 
 def safe_reply(client: LLMClient, config: AppConfig, user_text: str, knowledge: list[dict]) -> tuple[str, str | None]:
     try:
         return client.reply(user_text, knowledge), None
-    except Exception as exc:
+    except Exception:
         fallback = RuleBasedClient(config).reply(user_text, knowledge)
-        return fallback, f"{type(exc).__name__}: {exc}"
+        return fallback, "Model unavailable. Used the built-in receptionist."
 
 
 def model_status(config: AppConfig) -> dict:
     if config.llm_backend == "auto":
         routes = [
-            _route_status("openzero", config.openzero_llm_url, "local OpenZero LLM bridge"),
+            OpenZeroClient(config).status(),
             _route_status("ollama", f"{config.ollama_url}/api/tags", f"Ollama model {config.ollama_model}"),
             _route_status("llamacpp", config.llamacpp_url, "local llama.cpp OpenAI-compatible server"),
             {
@@ -194,7 +223,9 @@ def model_status(config: AppConfig) -> dict:
             return {"backend": "ollama", "ok": response.ok, "detail": response.text[:300]}
         except Exception as exc:
             return {"backend": "ollama", "ok": False, "detail": str(exc)}
-    if config.llm_backend in {"llamacpp", "openai_compat", "openzero"}:
+    if config.llm_backend == "openzero":
+        return OpenZeroClient(config).status()
+    if config.llm_backend in {"llamacpp", "openai_compat"}:
         return {"backend": config.llm_backend, "ok": True, "detail": "OpenAI-compatible endpoint configured"}
     return {"backend": "rules", "ok": True, "detail": "No model required"}
 

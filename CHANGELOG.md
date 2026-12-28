@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 · 28 December 2026
+
+- Follow the active OpenZero 7.4 model or pin an installed model including SpectraMind Q ZChip Fit 3.
+- Check availability before sending a chat and avoid waiting on unused fallback services when OpenZero answers.
+- Configure a separate key for local chat. Keep private provider error details out of the visitor response.
+- On older bridges that only accept chat requests, retain the configured model name and report that readiness is unknown.
+
 ## 2026-07-06
 
 - Added public-site live receptionist demo notes for frontdeskagent.online.
