@@ -34,6 +34,7 @@ Watch how the wider TalkToAI stack fits together: ZeroThink, OpenZero, local-fir
 - Local lead inbox for web chat, forms, SMS, email, and phone intake events.
 - Industry-aware intake flows for trades, clinics, admissions, hotels, property, agencies, and general front desks.
 - Knowledge base for opening hours, service areas, prices, policies, escalation rules, and imported website text.
+- Local ZMath ranking for business notes. A question about parking matches “parking?” and a search for “car” avoids “card”. See the [search and reply behavior](docs/API.md#chat).
 - AI replies through `auto`, OpenZero, Ollama, llama.cpp, any OpenAI-compatible endpoint, or the built-in rules fallback.
 - Appointment request logging plus a token-protected `.ics` calendar feed.
 - Twilio-compatible voice webhook that captures caller speech and creates a lead.

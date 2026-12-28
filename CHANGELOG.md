@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Find business notes using whole words. Repeating the same question word no longer gives a note extra weight. Matching titles and tags break ties.
+- Remove adjacent copies of ordinary complete sentences within a single model reply. Preserve changed times, contact details and separate visitor requests.
+- Reject malformed chat messages before calling a model.
+- Include a local ZMath ranking module and a Python fallback. Existing installations need no new service, dependency, database migration or model change.
+- Fix Python wheel builds that mistook the systemd directory for a second package. Include the web templates, styles and scripts in the wheel.
+
 ## 0.2.0 · 28 December 2026
 
 - Follow the active OpenZero 7.4 model or pin an installed model including SpectraMind Q ZChip Fit 3.

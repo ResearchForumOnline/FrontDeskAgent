@@ -57,9 +57,11 @@ def create_app(config: AppConfig | None = None) -> Flask:
     @app.post("/api/chat")
     def api_chat():
         db: Database = app.config["FDA_DB"]
-        user_text = (request.json or {}).get("message", "").strip()
-        if not user_text:
+        payload = request.json
+        message = payload.get("message") if isinstance(payload, dict) else None
+        if not isinstance(message, str) or not message.strip():
             return jsonify({"error": "message is required"}), 400
+        user_text = message.strip()
         knowledge = db.search_knowledge(user_text)
         reply, error = safe_reply(app.config["FDA_LLM"], config, user_text, knowledge)
         urgency = detect_urgency(user_text)

@@ -6,6 +6,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator
 
+from .knowledge import ranked_notes
+
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS leads (
@@ -161,16 +163,7 @@ class Database:
             return [dict(row) for row in rows]
 
     def search_knowledge(self, query: str, limit: int = 5) -> list[dict]:
-        terms = [term.lower() for term in query.split() if len(term) > 2]
-        items = self.list_knowledge(limit=200)
-        scored: list[tuple[int, dict]] = []
-        for item in items:
-            haystack = f"{item['title']} {item['body']} {item['tags']}".lower()
-            score = sum(1 for term in terms if term in haystack)
-            if score:
-                scored.append((score, item))
-        scored.sort(key=lambda pair: pair[0], reverse=True)
-        return [item for _, item in scored[:limit]]
+        return ranked_notes(query, self.list_knowledge(limit=200), limit)
 
     def add_event(self, event_type: str, payload: str = "") -> int:
         with self.connect() as conn:

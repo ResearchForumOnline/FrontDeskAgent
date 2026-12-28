@@ -1,0 +1,13 @@
+# Each bit identifies one distinct query term. Only matching terms enter
+# this routine. No caller text, identifiers or business notes are inputs.
+fn relevance(count: i64, title: i64, tags: i64, body: i64) -> i64:
+    assert(count >= 1 and count <= 48)
+    let matched = title | tags | body
+    assert(matched >= 0 and matched < (1 << count))
+
+    # Rank lexicographically in base 64. Coverage outranks a title match,
+    # which outranks a tag match. Each field fits into six bits.
+    let coverage = popcount(matched)
+    let headings = popcount(title)
+    let extra_tags = popcount(tags & ~title)
+    return (coverage * 64 + headings) * 64 + extra_tags

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Iterator, Protocol
 from urllib.parse import urlparse
 
@@ -194,9 +195,30 @@ def build_client(config: AppConfig) -> LLMClient:
     return RuleBasedClient(config)
 
 
+def _collapse_echoes(reply: str) -> str:
+    """Remove only exact adjacent repeats of ordinary complete sentences."""
+    if len(reply) > 16384:
+        return reply
+    pieces = re.split(r"(?<=[.!?])(\s+)", reply)
+    kept = [pieces[0]]
+    for gap, sentence in zip(pieces[1::2], pieces[2::2]):
+        # Leave numbers, quoted text, structured data, lists and short
+        # emphatic repetitions intact. Never compare across visitor turns.
+        if (gap in (" ", "\n", "\r\n") and sentence == kept[-1]
+                and 18 <= len(sentence) <= 280 and sentence[0].isalpha() and sentence[-1] in ".!?"
+                and len(sentence.split()) >= 4
+                and all(c.isalpha() or c in " ,’-'" for c in sentence[:-1])):
+            continue
+        kept.extend((gap, sentence))
+    return "".join(kept)
+
+
 def safe_reply(client: LLMClient, config: AppConfig, user_text: str, knowledge: list[dict]) -> tuple[str, str | None]:
     try:
-        return client.reply(user_text, knowledge), None
+        reply = client.reply(user_text, knowledge)
+        if not isinstance(reply, str) or not reply.strip():
+            raise ValueError("No text reply")
+        return _collapse_echoes(reply), None
     except Exception:
         fallback = RuleBasedClient(config).reply(user_text, knowledge)
         return fallback, "Model unavailable. Used the built-in receptionist."

@@ -30,6 +30,28 @@ def test_chat_rules_backend(tmp_path: Path):
     assert "urgent" in response.json["reply"].lower()
 
 
+def test_chat_validates_the_turn_and_routes_only_matched_notes(tmp_path: Path):
+    from unittest.mock import Mock
+    app = create_app(make_config(tmp_path))
+    client = app.test_client()
+    db = app.config["FDA_DB"]
+    db.add_knowledge("Parking", "Behind reception.")
+    db.add_knowledge("Terms", "Card payments accepted.")
+    question = "Which day would you prefer?"
+    responder = app.config["FDA_LLM"] = Mock()
+    responder.reply.return_value = question + " " + question
+    for malformed in (["parking"], {"message": ["parking"]}, {"message": 5}, {"message": None}):
+        assert client.post("/api/chat", json=malformed).status_code == 400
+    responder.reply.assert_not_called()
+    message = "Where is your parking?"
+    response = client.post("/api/chat", json={"message": message})
+    assert response.status_code == 200
+    assert response.json == {"reply": question, "urgency": "normal", "model_error": None}
+    text, notes = responder.reply.call_args.args
+    assert text == message
+    assert [note["title"] for note in notes] == ["Parking"]
+
+
 def test_auto_backend_falls_back_to_rules(tmp_path: Path):
     config = replace(
         make_config(tmp_path),

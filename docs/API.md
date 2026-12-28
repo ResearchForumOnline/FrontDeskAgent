@@ -15,6 +15,12 @@ Content-Type: application/json
 {"message":"I need an urgent plumber today in M14"}
 ```
 
+Send a JSON object with a nonempty text message. Missing or non-text messages return HTTP 400 before the provider is called. The reply still includes reply, urgency and model_error.
+
+Chat searches the latest 200 knowledge notes and passes up to five matches to the configured responder. The local ranker uses up to 48 distinct words from the first 4096 characters of the question. It normalizes Unicode, ignores common English question fillers and counts each matching whole word once. More matched terms win. Matching titles, then additional matching tags, then newer notes break ties. Use tags for alternate spellings, synonyms and plurals. The ZMath code receives only term counts and bit masks. Existing rules about which notes reach the configured chat provider still apply.
+
+Within a single reply, adjacent identical plain sentences may be collapsed. This does not combine separate messages. A different time, price or question remains visible. Call, SMS and email webhooks keep their original transcripts.
+
 ## Call Webhook
 
 ```http

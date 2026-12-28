@@ -35,6 +35,23 @@ less install-frontdeskagent.sh
 bash install-frontdeskagent.sh
 ```
 
+## 0.3.0 installation and updates
+
+The repository ZIP, installer checkout and Docker build context include the local knowledge ranker. Keep both frontdeskagent/knowledge.zm and frontdeskagent/_knowledge_math.py. The generated Python code runs inside the existing process. A source-only copy missing the generated module falls back to the same arithmetic in Python. No compiler, additional service, model download or database migration is needed to run the app.
+
+Python wheels include the same ranker, Flask templates and static assets. Package discovery is limited to frontdeskagent. The systemd service and server installation scripts remain in the repository.
+
+This update changes note ranking and repeated-sentence handling in chat. Model routing, admin access, voice settings, webhooks, lead and appointment storage are unchanged. Review [Chat](API.md#chat) for the exact matching rules.
+
+Maintainers can regenerate the embedded module using ZMath Code 0.1.10 from the repository root.
+
+~~~bash
+zmath check frontdeskagent/knowledge.zm
+zmath emit-host frontdeskagent/knowledge.zm -o frontdeskagent/_knowledge_math.py
+python -m compileall frontdeskagent
+python -m pytest
+~~~
+
 ## Release Notes Should Cover
 
 - install changes;
