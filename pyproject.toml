@@ -1,6 +1,6 @@
 [project]
 name = "frontdeskagent"
-version = "0.3.0"
+version = "0.3.1"
 description = "CPU-first self-hosted AI receptionist and front desk console"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -15,7 +15,7 @@ dependencies = [
 packages = ["frontdeskagent"]
 
 [tool.setuptools.package-data]
-frontdeskagent = ["*.zm", "templates/*.html", "static/*.css", "static/*.js"]
+frontdeskagent = ["*.zm", "licenses/*.txt", "templates/*.html", "static/*.css", "static/*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

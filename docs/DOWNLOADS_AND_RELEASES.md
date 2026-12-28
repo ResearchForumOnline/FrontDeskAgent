@@ -35,9 +35,9 @@ less install-frontdeskagent.sh
 bash install-frontdeskagent.sh
 ```
 
-## 0.3.0 installation and updates
+## 0.3.1 installation and updates
 
-The repository ZIP, installer checkout and Docker build context include the local knowledge ranker. Keep both frontdeskagent/knowledge.zm and frontdeskagent/_knowledge_math.py. The generated Python code runs inside the existing process. A source-only copy missing the generated module falls back to the same arithmetic in Python. No compiler, additional service, model download or database migration is needed to run the app.
+The repository ZIP, installer checkout and Docker build context include the local knowledge ranker and chat echo checks. Keep both frontdeskagent/knowledge.zm and frontdeskagent/_knowledge_math.py. The generated Python code runs inside the existing process. A source-only copy missing the generated module falls back to equivalent checks in Python. No compiler, additional service, model download or database migration is needed to run the app.
 
 Python wheels include the same ranker, Flask templates and static assets. Package discovery is limited to frontdeskagent. The systemd service and server installation scripts remain in the repository.
 
@@ -46,11 +46,12 @@ This update changes note ranking and repeated-sentence handling in chat. Model r
 Maintainers can regenerate the embedded module using [ZMath Code 0.1.11](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.11) from the repository root.
 
 ~~~bash
-zmath check frontdeskagent/knowledge.zm
-zmath emit-host frontdeskagent/knowledge.zm -o frontdeskagent/_knowledge_math.py
+python scripts/check_zmath.py zmath
 python -m compileall frontdeskagent
 python -m pytest
 ~~~
+
+The checker generates a fresh module in a temporary directory and compares it with the shipped copy. After editing the ZMath source, use the same command with the explicit --write flag, review the generated diff and rerun the checks.
 
 ## Release Notes Should Cover
 

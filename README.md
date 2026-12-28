@@ -212,3 +212,5 @@ Keep `.env`, SQLite runtime databases, uploads, transcripts, call recordings, an
 ## License
 
 MIT License. See [LICENSE](LICENSE).
+
+The generated ZMath module includes the V14 word table. See the [ZMath Code license](frontdeskagent/licenses/ZMath-Code.txt) and [V14 attribution](frontdeskagent/licenses/ZMath-NOTICE.txt) in this repository and the wheel.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1
+
+- Keep one copy of a repeated one-, two- or three-sentence passage in a single chat reply. Preserve distinct appointment times, numbers, quoted text and follow-up questions.
+- Preserve intentional copies when the visitor asks for a message twice or verbatim.
+- Run the checks locally with the included ZMath module or Python fallback. A partially updated module leaves the original reply intact without repeating the provider request.
+- Add offline regeneration checks for the shipped module. No database migration, extra service or model change is required.
+
 ## 0.3.0
 
 - Find business notes using whole words. Repeating the same question word no longer gives a note extra weight. Matching titles and tags break ties.

@@ -11,3 +11,30 @@ fn relevance(count: i64, title: i64, tags: i64, body: i64) -> i64:
     let headings = popcount(title)
     let extra_tags = popcount(tags & ~title)
     return (coverage * 64 + headings) * 64 + extra_tags
+
+# Ordinary prose only. The host checks letters and punctuation locally
+# and supplies counts, never the sentences themselves.
+fn prose_size(chars: i64, words: i64) -> i64:
+    assert(chars >= 0 and words >= 0)
+    if chars >= 18 and chars <= 280 and words >= 4:
+        return 1
+    return 0
+
+# A suffix of at most six sentences, newest first. Bit i in plain
+# says sentence i is eligible. Bit i in joined says its gap to i+1
+# is a single space or line break. Equalities are grouped by period:
+# bit 0 for (0,1), bits 1..2 for (0,2),(1,3), bits 3..5 for
+# (0,3),(1,4),(2,5). Every comparison must be exact.
+fn echo_width(plain: i64, joined: i64, equal: i64) -> i64:
+    assert(plain >= 0 and plain < 64)
+    assert(joined >= 0 and joined < 32)
+    assert(equal >= 0 and equal < 64)
+    let offset = 0
+    for width in range(1, 4):
+        let sentences = (1 << (2 * width)) - 1
+        let gaps = sentences >> 1
+        let comparisons = ((1 << width) - 1) << offset
+        if (plain & sentences) == sentences and (joined & gaps) == gaps and (equal & comparisons) == comparisons:
+            return width
+        offset = offset + width
+    return 0

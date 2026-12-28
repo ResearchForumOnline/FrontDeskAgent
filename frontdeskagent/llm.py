@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 
 import requests
 
+from . import knowledge as local_math
 from .config import AppConfig
 from .intake import detect_urgency
 from .prompts import chat_messages
@@ -195,22 +196,61 @@ def build_client(config: AppConfig) -> LLMClient:
     return RuleBasedClient(config)
 
 
+_SOFT_GAPS = (" ", "\n", "\r\n")
+_PAIRS = ((0, 1), (0, 2), (1, 3), (0, 3), (1, 4), (2, 5))
+_INTENTIONAL_COPIES = re.compile(
+    r"\b(?:say|read|write|repeat|print)\b[^.!?\n]{0,120}?"
+    r"\b(?:twice|thrice|(?:\d{1,3}|two|three|four|five|several)\s+times|verbatim)\b",
+    re.IGNORECASE,
+)
+
+
+def _ordinary(sentence: str) -> bool:
+    if not (sentence and sentence[0].isalpha() and sentence[-1] in ".!?"
+            and all(c.isalpha() or c in " ,’-'" for c in sentence[:-1])):
+        return False
+    size, words = len(sentence), len(sentence.split())
+    if local_math.zmath_call is None:
+        return 18 <= size <= 280 and words >= 4
+    return bool(local_math.zmath_call("prose_size", size, words))
+
+
+def _echo_width(tail: list[tuple[str, str, bool]]) -> int:
+    """Receive the last six (gap, sentence, eligible) triples, newest first."""
+    if local_math.zmath_call is None:
+        # Source-only installation. Match the two adjacent groups directly.
+        for width in range(1, 4):
+            group = tail[:2 * width]
+            if (len(group) == 2 * width and all(part[2] for part in group)
+                    and all(part[0] in _SOFT_GAPS for part in group[:-1])
+                    and all(group[i][1] == group[i + width][1] for i in range(width))):
+                return width
+        return 0
+    equal = sum(1 << bit for bit, (i, j) in enumerate(_PAIRS)
+                if j < len(tail) and tail[i][1] == tail[j][1])
+    if not equal:
+        return 0
+    plain = sum(1 << i for i, part in enumerate(tail) if part[2])
+    joined = sum(1 << i for i, part in enumerate(tail[:-1]) if part[0] in _SOFT_GAPS)
+    return local_math.zmath_call("echo_width", plain, joined, equal)
+
+
 def _collapse_echoes(reply: str) -> str:
-    """Remove only exact adjacent repeats of ordinary complete sentences."""
+    """Keep one copy of an adjacent one-, two- or three-sentence echo."""
     if len(reply) > 16384:
         return reply
     pieces = re.split(r"(?<=[.!?])(\s+)", reply)
-    kept = [pieces[0]]
+    if len(pieces) < 3:
+        return reply
+    kept = [("", pieces[0], _ordinary(pieces[0]))]
     for gap, sentence in zip(pieces[1::2], pieces[2::2]):
-        # Leave numbers, quoted text, structured data, lists and short
-        # emphatic repetitions intact. Never compare across visitor turns.
-        if (gap in (" ", "\n", "\r\n") and sentence == kept[-1]
-                and 18 <= len(sentence) <= 280 and sentence[0].isalpha() and sentence[-1] in ".!?"
-                and len(sentence.split()) >= 4
-                and all(c.isalpha() or c in " ,’-'" for c in sentence[:-1])):
-            continue
-        kept.extend((gap, sentence))
-    return "".join(kept)
+        eligible = _ordinary(sentence)
+        kept.append((gap, sentence, eligible))
+        if eligible and gap in _SOFT_GAPS:
+            width = _echo_width(kept[-6:][::-1])
+            if width:
+                del kept[-width:]
+    return "".join(gap + sentence for gap, sentence, _ in kept)
 
 
 def safe_reply(client: LLMClient, config: AppConfig, user_text: str, knowledge: list[dict]) -> tuple[str, str | None]:
@@ -218,10 +258,19 @@ def safe_reply(client: LLMClient, config: AppConfig, user_text: str, knowledge: 
         reply = client.reply(user_text, knowledge)
         if not isinstance(reply, str) or not reply.strip():
             raise ValueError("No text reply")
-        return _collapse_echoes(reply), None
     except Exception:
         fallback = RuleBasedClient(config).reply(user_text, knowledge)
         return fallback, "Model unavailable. Used the built-in receptionist."
+    # A visitor can ask for a reminder or spoken instructions twice.
+    # Check only the request, never the business notes or a previous turn.
+    if _INTENTIONAL_COPIES.search(user_text):
+        return reply, None
+    try:
+        return _collapse_echoes(reply), None
+    except ValueError:
+        # An older generated module may lack the new functions during an
+        # upgrade. Never discard a valid reply or contact the model again.
+        return reply, None
 
 
 def model_status(config: AppConfig) -> dict:

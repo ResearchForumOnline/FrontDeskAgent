@@ -50,6 +50,13 @@ def test_chat_validates_the_turn_and_routes_only_matched_notes(tmp_path: Path):
     text, notes = responder.reply.call_args.args
     assert text == message
     assert [note["title"] for note in notes] == ["Parking"]
+    first = "I can check that for you."
+    followup = "Please bring your booking number."
+    responder.reply.return_value = " ".join([first, question, first, question, followup])
+    response = client.post("/api/chat", json={"message": message})
+    assert response.json == {
+        "reply": " ".join([first, question, followup]), "urgency": "normal", "model_error": None,
+    }
 
 
 def test_auto_backend_falls_back_to_rules(tmp_path: Path):

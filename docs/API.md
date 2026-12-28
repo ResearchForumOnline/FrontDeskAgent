@@ -19,7 +19,11 @@ Send a JSON object with a nonempty text message. Missing or non-text messages re
 
 Chat searches the latest 200 knowledge notes and passes up to five matches to the configured responder. The local ranker uses up to 48 distinct words from the first 4096 characters of the question. It normalizes Unicode, ignores common English question fillers and counts each matching whole word once. More matched terms win. Matching titles, then additional matching tags, then newer notes break ties. Use tags for alternate spellings, synonyms and plurals. The ZMath code receives only term counts and bit masks. Existing rules about which notes reach the configured chat provider still apply.
 
-Within a single reply, adjacent identical plain sentences may be collapsed. This does not combine separate messages. A different time, price or question remains visible. Call, SMS and email webhooks keep their original transcripts.
+Within a single chat reply of at most 16,384 characters, the app keeps one copy of an adjacent repeated block of one to three plain sentences. Each sentence must match exactly, contain 18 to 280 characters and have at least four words. A single space or line break can separate sentences. A blank line stops the comparison. Numbers, quoted text and short exclamations keep their original wording. A new follow-up stays visible.
+
+An explicit request such as “Please read the instructions twice” or “Repeat the message verbatim” keeps the model's original copies for that turn. The next message uses normal repetition checks again.
+
+ZMath checks sentence sizes, permitted gaps and exact match flags. It receives only integers. No comparison crosses a visitor turn. Call, SMS and email webhooks keep their original transcripts.
 
 ## Call Webhook
 
