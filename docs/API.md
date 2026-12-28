@@ -137,3 +137,14 @@ GET /api/openzero/context
 ```
 
 Returns public config, stats, recent leads, integration status, and capabilities.
+
+
+## Local model and speech decisions
+
+The embedded ZMath program now supplies the Auto route order for both status and generation. A healthy OpenZero node answers without probing later candidates. The next options are Ollama, llama.cpp and an API only when its URL and model are configured. If none can answer, the built-in receptionist still works. Explicitly selected backends retain their direct path. Automatic local timeouts stay within 2–8 seconds and API timeouts within 4–18 seconds.
+
+Each model prompt admits up to five ranked notes and 6,000 characters of business knowledge, including headings and separators. Oversized notes are skipped as a whole, so a cut cannot turn a qualified price into an unconditional one. Shorten a long note or split it into self-contained entries if it is consistently skipped. This is a character budget. The selected model still applies its own token limit.
+
+Voicebox receives one request of up to 5,000 characters. Longer text ends at the last complete sentence within the limit or at a word boundary if no sentence ends there. A successful result includes a boolean `truncated`. A single unbroken token longer than the limit produces a local error and no request.
+
+[knowledge.zm](../frontdeskagent/knowledge.zm) receives counts, flags, bit masks and positions. Python handles text matching, the actual endpoints and permissions, database access and audio. Use `python scripts/check_zmath.py /path/to/zmath` with ZMath Code 0.1.12 and run `python -m pytest` for the independent route and boundary checks.

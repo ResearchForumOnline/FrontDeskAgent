@@ -74,3 +74,14 @@ def ranked_notes(query: str, items: list[dict], limit: int) -> list[dict]:
     # Stable order preserves the database's newest-first tie break.
     scored.sort(key=lambda pair: pair[0], reverse=True)
     return [item for _, item in scored[:limit]]
+
+
+def decision(name: str, *numbers) -> int | None:
+    """During an in-place update an old or absent host can lack a new rule."""
+    if zmath_call is not None:
+        try:
+            return zmath_call(name, *numbers)
+        except ValueError as exc:
+            if str(exc) != "Unknown ZMath function":
+                raise
+    return None

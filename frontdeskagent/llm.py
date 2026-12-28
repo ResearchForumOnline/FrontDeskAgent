@@ -142,13 +142,29 @@ class OpenZeroClient:
         return {"backend": "openzero", "ok": verified, "detail": detail}
 
 
+def _engine_order(enabled: list[bool]) -> Iterator[int]:
+    # No generated result is allowed to enable a disabled route. Resolve
+    # only the next candidate, even when the optional host is unavailable.
+    flags = [int(bool(item)) for item in enabled]
+    previous = -1
+    while previous < 3:
+        candidate = local_math.decision("next_engine", flags, previous)
+        if candidate is None:
+            candidate = next((i for i, valid in enumerate(flags) if i > previous and valid), 4)
+        if not previous < candidate < 4 or not flags[candidate]:
+            return
+        yield candidate
+        previous = candidate
+
+
 class AutoRouterClient:
     """Prefer self-hosted AI routes and keep paid APIs as an explicit fallback."""
 
     def __init__(self, config: AppConfig):
         self.config = config
-        self.local_timeout_seconds = max(2, min(config.llm_timeout_seconds, 8))
-        self.api_timeout_seconds = max(4, min(config.llm_timeout_seconds, 18))
+        seconds = max(-1, min(2**31 - 1, config.llm_timeout_seconds))
+        self.local_timeout_seconds = local_math.decision("auto_timeout", seconds, 0) or max(2, min(seconds, 8))
+        self.api_timeout_seconds = local_math.decision("auto_timeout", seconds, 1) or max(4, min(seconds, 18))
 
     def reply(self, user_text: str, knowledge: list[dict]) -> str:
         for _name, client in self._clients():
@@ -161,20 +177,23 @@ class AutoRouterClient:
     def _clients(self) -> Iterator[tuple[str, LLMClient]]:
         # Resolve only the next candidate. Healthy nodes need no fallback probes.
         cfg = self.config
-        if cfg.openzero_llm_url:
-            yield "openzero", OpenZeroClient(cfg, self.local_timeout_seconds)
-        if cfg.ollama_url and _ollama_reachable(cfg.ollama_url):
-            yield "ollama", OllamaClient(cfg, self.local_timeout_seconds)
-        if cfg.llamacpp_url and _endpoint_reachable(cfg.llamacpp_url):
-            yield "llamacpp", OpenAICompatibleClient(
-                cfg, cfg.llamacpp_url, cfg.openai_compat_model or cfg.ollama_model,
-                timeout_seconds=self.local_timeout_seconds,
-            )
-        if cfg.openai_compat_url and cfg.openai_compat_model:
-            yield "openai_compat", OpenAICompatibleClient(
-                cfg, cfg.openai_compat_url, cfg.openai_compat_model,
-                cfg.openai_compat_api_key, self.api_timeout_seconds,
-            )
+        enabled = [bool(cfg.openzero_llm_url), bool(cfg.ollama_url), bool(cfg.llamacpp_url),
+                   bool(cfg.openai_compat_url and cfg.openai_compat_model)]
+        for route in _engine_order(enabled):
+            if route == 0:
+                yield "openzero", OpenZeroClient(cfg, self.local_timeout_seconds)
+            elif route == 1 and _ollama_reachable(cfg.ollama_url):
+                yield "ollama", OllamaClient(cfg, self.local_timeout_seconds)
+            elif route == 2 and _endpoint_reachable(cfg.llamacpp_url):
+                yield "llamacpp", OpenAICompatibleClient(
+                    cfg, cfg.llamacpp_url, cfg.openai_compat_model or cfg.ollama_model,
+                    timeout_seconds=self.local_timeout_seconds,
+                )
+            elif route == 3:
+                yield "openai_compat", OpenAICompatibleClient(
+                    cfg, cfg.openai_compat_url, cfg.openai_compat_model,
+                    cfg.openai_compat_api_key, self.api_timeout_seconds,
+                )
 
 
 def build_client(config: AppConfig) -> LLMClient:
@@ -286,7 +305,8 @@ def model_status(config: AppConfig) -> dict:
             },
             {"backend": "rules", "ok": True, "detail": "built-in no-model fallback"},
         ]
-        ready = next((route["backend"] for route in routes if route["ok"]), "rules")
+        selected = next(_engine_order([route["ok"] for route in routes[:4]]), 4)
+        ready = routes[selected]["backend"]
         return {"backend": "auto", "ok": True, "detail": f"Ready route: {ready}", "routes": routes}
     if config.llm_backend == "ollama":
         try:

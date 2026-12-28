@@ -1,13 +1,23 @@
 from __future__ import annotations
 
 from .config import AppConfig
+from .knowledge import decision
 from .intake import fields_for_industry
 
 
 def system_prompt(config: AppConfig, knowledge: list[dict]) -> str:
+    notes = knowledge[:5]
+    sizes = [len("Knowledge: \n") + len(item["title"]) + len(item["body"]) for item in notes]
+    mask = decision("note_mask", sizes)
+    if mask is None:
+        # Older installs can pass the complete group only if it fits.
+        mask = (1 << len(notes)) - 1 if sum(sizes) + 2 * (len(notes) - 1) <= 6000 else 0
     knowledge_text = "\n\n".join(
-        f"Knowledge: {item['title']}\n{item['body']}" for item in knowledge[:5]
-    ) or "No extra knowledge has been added yet."
+        f"Knowledge: {item['title']}\n{item['body']}" for i, item in enumerate(notes) if mask & (1 << i)
+    )
+    if not knowledge_text:
+        knowledge_text = ("No complete note fits this request. Ask the team to confirm missing details."
+                          if notes else "No extra knowledge has been added yet.")
     fields = ", ".join(fields_for_industry(config.business_type))
     return f"""You are FrontDeskAgent, a professional AI receptionist for {config.business_name}.
 

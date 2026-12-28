@@ -10,6 +10,8 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
+from .knowledge import decision
+
 from .config import AppConfig, sms_enabled
 
 
@@ -128,7 +130,18 @@ def speak_with_voicebox(config: AppConfig, text: str, profile: str = "") -> dict
         return {"spoken": False, "reason": "Voicebox is not configured"}
 
     endpoint = normalize_voicebox_endpoint(config.voicebox_endpoint)
-    payload = {"text": text[:5000]}
+    word = sentence = 0
+    if len(text) > 5000:
+        for gap in re.finditer(r"(?<=\S)\s", text[:5001]):
+            word = gap.start()
+            if text[word - 1] in ".?!。！？":
+                sentence = word
+    end = decision("spoken_end", len(text), sentence, word)
+    if end is None:
+        end = len(text) if len(text) <= 5000 else sentence or word
+    if not 0 < end <= 5000:
+        return {"spoken": False, "reason": "Shorten the text or add a sentence break before 5,000 characters."}
+    payload = {"text": text[:end]}
     selected_profile = (profile or config.voicebox_profile or "").strip()
     if endpoint.endswith("/generate"):
         if selected_profile:
@@ -155,6 +168,7 @@ def speak_with_voicebox(config: AppConfig, text: str, profile: str = "") -> dict
         data = {}
     return {
         "spoken": True,
+        "truncated": end < len(text),
         "provider": "voicebox",
         "status": response.status_code,
         "endpoint": endpoint,

@@ -1,4 +1,4 @@
-"""Verify the bundled FrontDeskAgent module with ZMath Code 0.1.11."""
+"""Verify the bundled FrontDeskAgent module with ZMath Code 0.1.12."""
 import argparse
 from pathlib import Path
 import subprocess
@@ -23,7 +23,7 @@ def main():
             bundled.write_bytes(generated.encode("utf8"))
         if generated != bundled.read_text("utf8"):
             raise SystemExit("The bundled Python module differs from the ZMath source. Review and regenerate.")
-    print("Verified the bundled knowledge and reply checks.")
+    print("Verified the bundled knowledge, routing and speech checks.")
 
 
 if __name__ == "__main__":

@@ -38,3 +38,50 @@ fn echo_width(plain: i64, joined: i64, equal: i64) -> i64:
             return width
         offset = offset + width
     return 0
+
+
+# Message construction for all supported local and compatible chat clients.
+# Sizes include the role label and title. Spend up to 6000 characters on
+# five complete, ranked notes. A price, exclusion or date must stay intact.
+fn note_mask(sizes: vec) -> i64:
+    assert(len(sizes) <= 5)
+    let mask = 0
+    let remaining = 6000
+    for i in range(len(sizes)):
+        let separator = 0
+        if mask != 0:
+            separator = 2
+        if sizes[i] > 0 and sizes[i] <= remaining - separator:
+            remaining -= sizes[i] + separator
+            mask = mask | (1 << i)
+    return mask
+
+# The engine order is OpenZero, Ollama, llama.cpp, configured API, rules.
+# A caller can only advance. A failed candidate is never retried by this
+# calculation. No endpoint names, requests, keys or answers are inputs.
+fn next_engine(enabled: vec, after: i64) -> i64:
+    assert(len(enabled) == 4 and after >= -1 and after < 4)
+    for i in range(4):
+        assert(enabled[i] == 0 or enabled[i] == 1)
+        if i > after and enabled[i]:
+            return i
+    return 4
+
+fn auto_timeout(seconds: i64, hosted: i64) -> i64:
+    if hosted:
+        return max(4, min(18, seconds))
+    return max(2, min(8, seconds))
+
+# Do not end a long Voicebox request in a number or a word. The host
+# finds the last complete sentence and last complete word in the prefix.
+# Zero signals that no safe cut is available. Never make a second request.
+fn spoken_end(size: i64, sentence: i64, word: i64) -> i64:
+    if size <= 0:
+        return 0
+    if size <= 5000:
+        return size
+    if sentence > 0 and sentence <= 5000:
+        return sentence
+    if word > 0 and word <= 5000:
+        return word
+    return 0

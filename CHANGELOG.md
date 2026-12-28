@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Automatic model selection now checks which engines are eligible and uses a timeout for each route. Explicit choices stay explicit.
+- The prompt includes complete notes within 6,000 characters. Long spoken replies stop at a boundary within 5,000 characters and report truncation.
+- [ZMath Code](https://github.com/ResearchForumOnline/ZMath-Code) runs these decisions through the packaged Python module. Python handles text, devices and connections.
+
 ## 0.3.1
 
 - Keep one copy of a repeated one-, two- or three-sentence passage in a single chat reply. Preserve distinct appointment times, numbers, quoted text and follow-up questions.
