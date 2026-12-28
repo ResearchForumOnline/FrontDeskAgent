@@ -50,7 +50,7 @@ Watch how the wider TalkToAI stack fits together: ZeroThink, OpenZero, local-fir
 
 ## Local-First AI Routing
 
-**OpenZero 7.4** · Follow the active model on your local node, or choose SpectraMind Q ZChip Fit 3 with `OPENZERO_MODEL=spectramind-q`. FrontDeskAgent checks model availability before sending the conversation to a current OpenZero node. It never downloads model weights. [Connect the receptionist and test a handoff](docs/OPENZERO_INTEGRATION.md#using-openzero-74).
+**OpenZero 7.4 and 7.5** · Follow the active model on your local node, or choose SpectraMind Q ZChip Fit 3 with `OPENZERO_MODEL=spectramind-q`. FrontDeskAgent checks model availability before sending the conversation to a current OpenZero node. It never downloads model weights. [Connect the receptionist and test a handoff](docs/OPENZERO_INTEGRATION.md#using-openzero-74).
 
 Fresh installs use:
 

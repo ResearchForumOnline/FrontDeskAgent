@@ -43,7 +43,7 @@ Python wheels include the same ranker, Flask templates and static assets. Packag
 
 This update changes note ranking and repeated-sentence handling in chat. Model routing, admin access, voice settings, webhooks, lead and appointment storage are unchanged. Review [Chat](API.md#chat) for the exact matching rules.
 
-Maintainers can regenerate the embedded module using ZMath Code 0.1.10 from the repository root.
+Maintainers can regenerate the embedded module using [ZMath Code 0.1.11](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.11) from the repository root.
 
 ~~~bash
 zmath check frontdeskagent/knowledge.zm

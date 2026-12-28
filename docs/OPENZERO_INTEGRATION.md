@@ -41,7 +41,7 @@ OPENZERO_MODEL=local
 OPENZERO_API_KEY=
 ```
 
-On OpenZero 7.4, `local` follows the active model listed by the node. If that model is unavailable, automatic routing continues to the next configured provider. This can include a hosted provider when one has been configured.
+On OpenZero 7.4 and 7.5, `local` follows the active model listed by the node. If that model is unavailable, automatic routing continues to the next configured provider. This can include a hosted provider when one has been configured.
 
 Use `LLM_BACKEND=openzero` only when you want to force every model request through OpenZero.
 
