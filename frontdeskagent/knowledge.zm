@@ -1,5 +1,12 @@
 # Each bit identifies one distinct query term. Only matching terms enter
 # this routine. No caller text, identifiers or business notes are inputs.
+# A compact title match resolves only ties between equally relevant notes.
+# Inputs are counts and bit positions. The query itself stays in the host.
+fn phrase_rank(score: i64, contiguous: i64) -> i64:
+    assert(score >= 0 and score < (1 << 18))
+    assert(contiguous >= 0 and contiguous <= 1)
+    return score * 2 + contiguous
+
 fn relevance(count: i64, title: i64, tags: i64, body: i64) -> i64:
     assert(count >= 1 and count <= 48)
     let matched = title | tags | body

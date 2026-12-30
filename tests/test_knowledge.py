@@ -12,6 +12,17 @@ from frontdeskagent.db import Database
 from frontdeskagent.llm import safe_reply
 
 
+def test_multiword_title_tie_break_preserves_coverage_and_fallback():
+    inverted = dict(title="Refund for booking", body="", tags="")
+    phrase = dict(title="Booking refund", body="", tags="")
+    most = dict(title="Refund for booking", body="Monday", tags="")
+    for host in (zmath_call, None):
+        with patch.object(knowledge, "zmath_call", host):
+            assert knowledge.ranked_notes("booking refund", [inverted, phrase], 2) == [phrase, inverted]
+            assert knowledge.ranked_notes("booking refund Monday", [phrase, most], 2) == [most, phrase]
+            assert knowledge.ranked_notes("booking refund", [phrase, dict(phrase, body="old")], 1) == [phrase]
+
+
 def test_runtime_files_are_available_to_the_package():
     package = files("frontdeskagent")
     for name in ("_knowledge_math.py", "knowledge.zm", "templates/dashboard.html",

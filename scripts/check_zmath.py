@@ -1,4 +1,4 @@
-"""Verify the bundled FrontDeskAgent module with ZMath Code 0.1.12."""
+"""Verify the bundled FrontDeskAgent module with ZMath Code 0.1.16."""
 import argparse
 from pathlib import Path
 import subprocess

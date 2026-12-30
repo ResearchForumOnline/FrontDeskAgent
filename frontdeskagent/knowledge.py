@@ -60,6 +60,13 @@ def relevance(count: int, title: int, tags: int, body: int) -> int:
     return ((title | tags | body).bit_count() << 12) + (title.bit_count() << 6) + (tags & ~title).bit_count()
 
 
+def _title_phrase(title: str, query: tuple[str, ...]) -> bool:
+    # Ignore conversational fillers. Preserve order and require contiguous whole words.
+    title_words = tuple(w for w in _words(title[:512]) if w not in _FILLERS)
+    width = len(query)
+    return any(title_words[i:i + width] == query for i in range(len(title_words) - width + 1))
+
+
 def ranked_notes(query: str, items: list[dict], limit: int) -> list[dict]:
     bits = _query_bits(query)
     if not bits or limit <= 0:
@@ -71,6 +78,17 @@ def ranked_notes(query: str, items: list[dict], limit: int) -> list[dict]:
         body = _mask(item["body"], bits, title | tags)
         if title or tags or body:
             scored.append((relevance(len(bits), title, tags, body), item))
+    # Only pay for phrase disambiguation on tied multi-word results.
+    if len(bits) > 1 and len(scored) > 1:
+        from collections import Counter
+        groups = Counter(score for score, _ in scored)
+        terms = tuple(bits)
+        ordered = []
+        for score, item in scored:
+            phrase = int(groups[score] > 1 and _title_phrase(item["title"], terms))
+            priority = decision("phrase_rank", score, phrase)
+            ordered.append((2 * score + phrase if priority is None else priority, item))
+        scored = ordered
     # Stable order preserves the database's newest-first tie break.
     scored.sort(key=lambda pair: pair[0], reverse=True)
     return [item for _, item in scored[:limit]]
